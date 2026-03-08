@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="pt" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Diário do Fundador — LAAI</title>
+  <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Syne:wght@400;500;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.css"/>
+</head>
+<body>
+
+<div id="app">
+
+  <header id="topbar">
+    <button class="sidebar-toggle" id="sidebar-toggle" onclick="toggleSidebar()" title="Colapsar sidebar">
+      <span id="sidebar-toggle-icon">‹</span>
+    </button>
+    <button class="profile-btn" id="profile-btn" onclick="openModal('modal-profile')" title="Perfil">
+      <span class="profile-initials" id="profile-initials">?</span>
+    </button>
+    <div class="topbar-identity">
+      <span class="topbar-name" id="topbar-name">Diário do Fundador</span>
+      <span class="topbar-role" id="topbar-role"></span>
+    </div>
+    <div class="topbar-right hide-focus">
+      <button class="theme-toggle" id="theme-btn" onclick="toggleTheme()" title="Alternar tema"></button>
+      <button class="btn btn-ghost btn-sm reminder-topbar-btn" id="reminder-topbar-btn" onclick="openModal('modal-reminders');tourLembretes()" title="Lembretes">🔔</button>
+      <button class="btn btn-ghost btn-sm" onclick="openExport()">↑ Exportar</button>
+    </div>
+  </header>
+
+  <nav id="sidebar">
+    <div class="sidebar-header">
+      <span class="sidebar-header-label">Registos</span>
+    </div>
+    <div class="sidebar-content">
+      <div class="sidebar-top">
+        <input class="search-box" placeholder="Pesquisar..." oninput="filterEntries(this.value)">
+        <div class="sidebar-filters">
+          <button class="filter-chip active" onclick="setFilter(this,'all')">Todos</button>
+          <button class="filter-chip" onclick="setFilter(this,'dump')">Tira tudo fora</button>
+          <button class="filter-chip" onclick="setFilter(this,'reflect')">Reflexão</button>
+          <button class="filter-chip" onclick="setFilter(this,'vitoria')">Vitória</button>
+          <button class="filter-chip" onclick="setFilter(this,'ideia')">Ideia</button>
+          <button class="filter-chip" onclick="setFilter(this,'passos')">Passos</button>
+        </div>
+      </div>
+      <div id="entry-list"></div>
+    </div>
+    <div class="sidebar-mini" id="sidebar-mini">
+      <div id="sidebar-mini-list"></div>
+    </div>
+  </nav>
+
+  <main id="main">
+
+    <div id="empty-state">
+      <div class="empty-glyph">✦</div>
+      <div class="empty-title">O teu diário está em branco</div>
+      <div class="empty-sub">Cada pensamento que registas hoje é um dado que amanhã te ajuda a ver o que não conseguias ver no momento.</div>
+      <button class="btn btn-primary" onclick="newEntry()" style="margin-top:8px">Começar o primeiro registo</button>
+    </div>
+
+    <div id="entry-view">
+
+      <div class="stats-bar hide-focus">
+        <div class="stat-item"><span class="stat-num" id="stat-entries">0</span><span class="stat-label">Registos</span></div>
+        <div class="stat-item"><span class="stat-num" id="stat-days">0</span><span class="stat-label">Dias activo</span></div>
+        <div class="stat-item"><span class="stat-num" id="stat-vitorias">0</span><span class="stat-label">Vitórias</span></div>
+        <div class="stat-item"><span class="stat-num" id="stat-ideias">0</span><span class="stat-label">Ideias</span></div>
+        <div class="stat-item"><span class="stat-num" id="stat-tempo">0m</span><span class="stat-label">Tempo total</span></div>
+      </div>
+
+      <div class="entry-topbar hide-focus">
+        <span class="entry-date-display" id="entry-date-display">—</span>
+        <div class="entry-topbar-right">
+          <button class="btn btn-ghost btn-sm" onclick="deleteCurrentEntry()" style="color:var(--red);border-color:rgba(168,64,64,0.3)">Eliminar</button>
+        </div>
+      </div>
+
+      <div class="entry-content">
+
+        <textarea class="entry-title-input" id="e-title"
+          placeholder="Título do registo..."
+          rows="1"
+          oninput="autoResize(this);saveEntry()"></textarea>
+
+        <div class="type-tabs hide-focus">
+          <button class="type-tab" data-type="dump"    onclick="setType(this)">🌀 Tira tudo fora</button>
+          <button class="type-tab" data-type="reflect" onclick="setType(this)">🪞 Reflexão</button>
+          <button class="type-tab" data-type="vitoria" onclick="setType(this)">⚡ Vitórias</button>
+          <button class="type-tab" data-type="ideia"   onclick="setType(this)">💡 Ideia</button>
+          <button class="type-tab" data-type="passos"  onclick="setType(this)">🗺 Passos</button>
+        </div>
+
+        <div class="entry-section hide-focus">
+          <div class="entry-section-label">Estado de energia</div>
+          <div class="estado-strip" id="estado-strip">
+            <button class="estado-opt" data-val="fogo"     onclick="setEstado(this)">🔥 <span class="estado-label">Fogo</span></button>
+            <button class="estado-opt" data-val="focado"   onclick="setEstado(this)">🎯 <span class="estado-label">Focado</span></button>
+            <button class="estado-opt" data-val="calmo"    onclick="setEstado(this)">🌊 <span class="estado-label">Calmo</span></button>
+            <button class="estado-opt" data-val="cansado"  onclick="setEstado(this)">😮‍💨 <span class="estado-label">Cansado</span></button>
+            <button class="estado-opt" data-val="ansioso"  onclick="setEstado(this)">⚡ <span class="estado-label">Ansioso</span></button>
+            <button class="estado-opt" data-val="confuso"  onclick="setEstado(this)">🌀 <span class="estado-label">Confuso</span></button>
+            <button class="estado-opt" data-val="caos-bom" onclick="setEstado(this)">✨ <span class="estado-label">Caos bom</span></button>
+          </div>
+        </div>
+
+        <div id="dynamic-sections"></div>
+
+        <div class="entry-section pause-log-section hide-focus">
+          <div class="entry-section-label">Registo de pausas</div>
+          <div id="pause-log-list" class="pause-log-list">
+            <div class="pause-log-empty">Nenhuma pausa registada ainda.</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </main>
+</div>
+
+<button class="fab hide-focus" onclick="newEntry()" title="Novo registo">
+  <span class="fab-icon">+</span>
+</button>
+
+<!-- MODAL: EXPORT -->
+<div class="modal-overlay" id="modal-export">
+  <div class="modal modal-export-wide">
+    <div class="modal-title">Exportar para IA ✦</div>
+    <div class="modal-sub">Todos os registos incluídos por defeito. Desmarca para excluir.</div>
+    <div class="export-layout">
+      <div class="export-selector">
+        <div class="export-selector-header">
+          <span class="export-selector-label">Registos</span>
+          <button class="export-sel-all-btn" id="sel-all-btn" onclick="toggleSelectAllEntries()">Desseleccionar todos</button>
+        </div>
+        <div class="export-entry-list" id="export-entry-list"></div>
+      </div>
+      <div class="export-right">
+        <div id="export-meta-panel" class="export-meta-panel" style="display:none"></div>
+        <div class="export-preview" id="export-preview"></div>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-export')">Fechar</button>
+      <button class="btn btn-primary" onclick="copyExport()">Copiar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: PERFIL -->
+<div class="modal-overlay" id="modal-profile">
+  <div class="modal" style="max-width:440px">
+    <div class="modal-title">O teu perfil</div>
+    <div class="modal-sub">Personaliza a tua experiência no Diário.</div>
+    <div class="profile-modal-body">
+      <div class="pm-avatar-row">
+        <div class="pm-avatar-preview" id="pm-avatar-preview" onclick="document.getElementById('avatar-input').click()">
+          <span id="pm-avatar-initials">?</span>
+        </div>
+        <div class="pm-avatar-hint">Clica na imagem para adicionar foto de perfil.</div>
+        <input type="file" id="avatar-input" accept="image/*" style="display:none" onchange="handleAvatarUpload(this)">
+      </div>
+      <div>
+        <div class="pm-field-label">O teu nome</div>
+        <input class="pm-input" type="text" id="pm-nome" placeholder="Como te chamas?" oninput="updateProfilePreview()">
+      </div>
+      <div>
+        <div class="pm-field-label">O teu papel</div>
+        <input class="pm-input" type="text" id="pm-papel" placeholder="Ex: Fundador da LAAI, CEO...">
+      </div>
+      <div>
+        <div class="pm-field-label">O teu projecto</div>
+        <input class="pm-input" type="text" id="pm-projeto" placeholder="Ex: LAAI, HAFO, Skindosos...">
+      </div>
+    </div>
+    <div class="modal-actions" style="margin-top:20px">
+      <button class="btn btn-ghost" onclick="closeModal('modal-profile')">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveProfile()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- REMINDER BANNER -->
+<div id="reminder-banner" class="reminder-banner" style="display:none">
+  <div class="rb-inner">
+    <span class="rb-icon">🔔</span>
+    <div class="rb-body">
+      <span class="rb-label">Lembrete</span>
+      <span class="rb-text" id="rb-text">—</span>
+    </div>
+    <span class="rb-timer" id="rb-timer">15:00</span>
+    <button class="rb-snooze" onclick="snoozeReminder()" title="Adiar 5 min">+5m</button>
+    <button class="rb-dismiss" onclick="dismissReminder()" title="Dispensar">×</button>
+  </div>
+</div>
+
+<!-- MODAL: LEMBRETES -->
+<div class="modal-overlay" id="modal-reminders">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-title">🔔 Lembretes</div>
+    <div class="modal-sub">Elementos a verificar e actualizar periodicamente.</div>
+    <div class="reminders-toggle-row">
+      <span class="pm-field-label" style="margin:0">Lembretes activos</span>
+      <button class="reminder-toggle-btn" id="reminder-toggle-btn" onclick="toggleReminders()">
+        <span id="reminder-toggle-state">OFF</span>
+      </button>
+    </div>
+    <div class="pm-field-label" style="margin-top:16px;margin-bottom:8px">Intervalo</div>
+    <div class="reminder-interval-row">
+      <button class="ri-btn active" onclick="setReminderInterval(this,15)">15m</button>
+      <button class="ri-btn" onclick="setReminderInterval(this,30)">30m</button>
+      <button class="ri-btn" onclick="setReminderInterval(this,45)">45m</button>
+      <button class="ri-btn" onclick="setReminderInterval(this,60)">1h</button>
+    </div>
+    <div class="pm-field-label" style="margin-top:16px;margin-bottom:8px">Lista de elementos</div>
+    <div id="reminder-items-list"></div>
+    <button class="add-momento-btn" style="margin-top:6px" onclick="addReminderItem()">+ Adicionar elemento</button>
+    <div class="modal-actions" style="margin-top:20px">
+      <button class="btn btn-ghost" onclick="closeModal('modal-reminders')">Fechar</button>
+      <button class="btn btn-primary" onclick="saveReminders()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ONBOARDING -->
+<div class="onboarding-overlay" id="onboarding" style="display:none">
+  <div class="onboarding-card">
+
+    <div class="ob-step active" id="ob0">
+      <div class="ob-symbol">✦</div>
+      <div class="ob-title">O teu diário.<br>A tua memória externa.</div>
+      <div class="ob-body">A LAAI cresce depressa. As decisões acumulam. O contexto perde-se.<br><br>Este diário captura tudo — em tempo real — para que a IA te ajude a ver o que a mente já não consegue guardar sozinha.</div>
+      <div class="ob-progress"><div class="ob-dot active"></div><div class="ob-dot"></div></div>
+      <div class="ob-actions">
+        <button class="btn btn-primary" onclick="nextObStep(1)">Continuar →</button>
+      </div>
+    </div>
+
+    <div class="ob-step" id="ob1">
+      <div class="ob-symbol">◎</div>
+      <div class="ob-title">Feito para ser exportado.</div>
+      <div class="ob-body">Cada registo é estruturado para a IA entender — não só o que pensaste, mas <em>quando</em>, em que estado de energia, e com que ritmo de pensamento.<br><br>O app vai guiar-te à medida que usas. Começa pelo teu perfil.</div>
+      <div class="ob-progress"><div class="ob-dot"></div><div class="ob-dot active"></div></div>
+      <div class="ob-actions">
+        <button class="btn btn-ghost" onclick="nextObStep(0)">← Voltar</button>
+        <button class="btn btn-primary" onclick="finishOnboarding()">Criar perfil →</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.iife.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
