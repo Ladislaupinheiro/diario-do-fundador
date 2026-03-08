@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════
-   DIÁRIO DO FUNDADOR — LAAI
+   Diário do Fundador
    app.js · v3.0
    ═══════════════════════════════════════════════ */
 
@@ -49,7 +49,7 @@ let remindersConfig = JSON.parse(localStorage.getItem('ldf_reminders') || JSON.s
   active: false,
   intervalMin: 15,
   items: [
-    'Estudos de caso da LAAI',
+    'Estudos de caso e aprendizados',
     'Documentação e processos',
     'Próximos passos em aberto',
     'Notas de clientes e feedback',
@@ -1122,7 +1122,7 @@ function tourLembretes() {
         element: '#modal-reminders .modal',
         popover: {
           title: '🔔 Lembretes periódicos',
-          description: 'À medida que a LAAI cresce, manter contexto de tudo torna-se cognitivamente desgastante. Define os elementos críticos que precisas de verificar regularmente — o app lembra-te automaticamente.',
+          description: 'À medida que o teu projecto cresce, manter contexto de tudo torna-se cognitivamente desgastante. Define os elementos críticos que precisas de verificar regularmente — o app lembra-te automaticamente.',
           side: 'left', align: 'start',
         }
       },
@@ -1130,7 +1130,7 @@ function tourLembretes() {
         element: '.reminder-interval-row',
         popover: {
           title: 'Intervalo adaptado ao teu ritmo',
-          description: 'Com mudanças rápidas na LAAI, 15 minutos garante que te manténs actualizado sem interromper o fluxo de trabalho.',
+          description: 'Com mudanças rápidas no teu projecto, 15 minutos garante que te manténs actualizado sem interromper o fluxo de trabalho.',
           side: 'bottom',
         }
       },
@@ -1224,7 +1224,7 @@ function generateRichDocument(entries_arr) {
 
   const lines = [
     sep,
-    '# DIÁRIO DO FUNDADOR — LAAI',
+    '# Diário do Fundador',
     '# Formato Rico para Análise por IA · v5.0',
     sep, '',
     '## INSTRUÇÕES PARA A IA',
@@ -1326,7 +1326,7 @@ function generateEntryText(e) {
   if (!e) return '';
   const pLine = profile.nome ? `Fundador: ${profile.nome}${profile.papel?' · '+profile.papel:''}` : '';
   const lines = [
-    'DIÁRIO DO FUNDADOR — LAAI', '═'.repeat(50),
+    'Diário do Fundador', '═'.repeat(50),
     ...(pLine?[pLine]:[]),
     `Data: ${formatDateTime(e.createdAt)}`,
     `Tipo: ${e.type.toUpperCase()}`,
@@ -1378,7 +1378,7 @@ function generateEntryText(e) {
 
 function generateAllText(arr) { return arr.map(generateEntryText).join('\n\n\n'); }
 function generateSummaryText(arr) {
-  const lines = ['RESUMO — DIÁRIO DO FUNDADOR LAAI', `Gerado: ${formatDateTime(Date.now())}`, `Total: ${arr.length} registos`, '═'.repeat(50), ''];
+  const lines = ['RESUMO — DIÁRIO DO FUNDADOR', `Gerado: ${formatDateTime(Date.now())}`, `Total: ${arr.length} registos`, '═'.repeat(50), ''];
   arr.forEach((e,i) => {
     lines.push(`${i+1}. [${e.type.toUpperCase()}] ${e.title||'Sem título'} — ${formatDate(e.createdAt)}`);
     const p = getPreview(e); if (p&&p!=='—') lines.push(`   ${p}`);
