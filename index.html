@@ -33,6 +33,7 @@
   <nav id="sidebar">
     <div class="sidebar-header">
       <span class="sidebar-header-label">Registos</span>
+      <button class="mobile-drawer-close" onclick="closeMobileDrawer()" title="Fechar">✕</button>
     </div>
     <div class="sidebar-content">
       <div class="sidebar-top">
@@ -125,7 +126,141 @@
   <span class="fab-icon">+</span>
 </button>
 
-<!-- MODAL: EXPORT -->
+<!-- ═══════════════════════════════════════
+     MOBILE APP — UI nativa separada
+     Partilha dados com o desktop via entries[]
+     ═══════════════════════════════════════ -->
+<div id="m-app" style="display:none">
+
+  <!-- ECRÃ: ESCREVER -->
+  <div id="m-write" class="m-screen m-screen-active">
+    <div class="m-write-header">
+      <button class="m-icon-btn" onclick="mOpenSettings()" title="Definições">
+        <span id="m-avatar-display" class="m-header-avatar">✦</span>
+      </button>
+      <div class="m-header-center">
+        <span class="m-header-date" id="m-entry-date">—</span>
+      </div>
+      <div class="m-header-actions">
+        <button class="m-icon-btn" id="m-delete-btn" onclick="mDeleteEntry()" title="Eliminar">⌫</button>
+        <button class="m-icon-btn m-theme-btn" onclick="toggleTheme()" id="m-theme-btn" title="Tema"></button>
+      </div>
+    </div>
+
+    <div class="m-write-body" id="m-write-body">
+      <!-- Estado vazio -->
+      <div id="m-empty" class="m-empty">
+        <div class="m-empty-glyph">✦</div>
+        <div class="m-empty-title">Pronto para escrever.</div>
+        <div class="m-empty-sub">Toca no + para começar o teu primeiro registo.</div>
+      </div>
+
+      <!-- Editor activo -->
+      <div id="m-editor" class="m-editor" style="display:none">
+
+        <!-- Título -->
+        <textarea class="m-title-input" id="m-title"
+          placeholder="Título..."
+          rows="1"
+          oninput="mAutoResize(this);mSaveTitle()"></textarea>
+
+        <!-- Tipo de registo — chips horizontais -->
+        <div class="m-type-row" id="m-type-row">
+          <button class="m-type-chip active-dump" data-type="dump"    onclick="mSetType(this)">🌀 Tira tudo fora</button>
+          <button class="m-type-chip" data-type="reflect" onclick="mSetType(this)">🪞 Reflexão</button>
+          <button class="m-type-chip" data-type="vitoria" onclick="mSetType(this)">⚡ Vitórias</button>
+          <button class="m-type-chip" data-type="ideia"   onclick="mSetType(this)">💡 Ideia</button>
+          <button class="m-type-chip" data-type="passos"  onclick="mSetType(this)">🗺 Passos</button>
+        </div>
+
+        <!-- Conteúdo dinâmico por tipo -->
+        <div id="m-content" class="m-content"></div>
+
+        <!-- Gaveta de metadados — colapsável -->
+        <div class="m-meta-drawer" id="m-meta-drawer">
+          <button class="m-meta-toggle" onclick="mToggleMeta()" id="m-meta-toggle">
+            <span id="m-meta-toggle-label">Estado de energia ▾</span>
+          </button>
+          <div class="m-meta-body" id="m-meta-body">
+            <div class="m-meta-label">Como te sentes agora?</div>
+            <div class="m-estado-grid" id="m-estado-grid">
+              <button class="m-estado-btn" data-val="fogo"     onclick="mSetEstado(this)">🔥<span>Fogo</span></button>
+              <button class="m-estado-btn" data-val="focado"   onclick="mSetEstado(this)">🎯<span>Focado</span></button>
+              <button class="m-estado-btn" data-val="calmo"    onclick="mSetEstado(this)">🌊<span>Calmo</span></button>
+              <button class="m-estado-btn" data-val="cansado"  onclick="mSetEstado(this)">😮‍💨<span>Cansado</span></button>
+              <button class="m-estado-btn" data-val="ansioso"  onclick="mSetEstado(this)">⚡<span>Ansioso</span></button>
+              <button class="m-estado-btn" data-val="confuso"  onclick="mSetEstado(this)">🌀<span>Confuso</span></button>
+              <button class="m-estado-btn" data-val="caos-bom" onclick="mSetEstado(this)">✨<span>Caos bom</span></button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ECRÃ: REGISTOS -->
+  <div id="m-list" class="m-screen">
+    <div class="m-list-header">
+      <div class="m-list-title">Registos</div>
+      <div class="m-list-stats" id="m-stats-row"></div>
+    </div>
+    <div class="m-search-row">
+      <input class="m-search" placeholder="Pesquisar..." oninput="mFilterEntries(this.value)" id="m-search">
+    </div>
+    <div class="m-filter-row" id="m-filter-row">
+      <button class="m-filter-chip active" data-filter="all"     onclick="mSetFilter(this,'all')">Todos</button>
+      <button class="m-filter-chip" data-filter="dump"    onclick="mSetFilter(this,'dump')">Tira tudo fora</button>
+      <button class="m-filter-chip" data-filter="reflect" onclick="mSetFilter(this,'reflect')">Reflexão</button>
+      <button class="m-filter-chip" data-filter="vitoria" onclick="mSetFilter(this,'vitoria')">Vitórias</button>
+      <button class="m-filter-chip" data-filter="ideia"   onclick="mSetFilter(this,'ideia')">Ideias</button>
+      <button class="m-filter-chip" data-filter="passos"  onclick="mSetFilter(this,'passos')">Passos</button>
+    </div>
+    <div class="m-entry-list" id="m-entry-list"></div>
+  </div>
+
+  <!-- ECRÃ: EXPORTAR -->
+  <div id="m-export" class="m-screen">
+    <div class="m-export-header">
+      <div class="m-list-title">Exportar para IA</div>
+      <div class="m-export-sub">Copia o documento estruturado e cola na tua IA.</div>
+    </div>
+    <div class="m-export-select-row">
+      <span class="m-export-count" id="m-export-count">0 registos seleccionados</span>
+      <button class="m-export-sel-all" id="m-sel-all-btn" onclick="mToggleSelAll()">Desseleccionar todos</button>
+    </div>
+    <div class="m-export-list" id="m-export-list"></div>
+    <div class="m-export-copy-area">
+      <button class="m-copy-btn" onclick="mCopyExport()">
+        <span class="m-copy-icon">↑</span>
+        Copiar para IA
+      </button>
+    </div>
+  </div>
+
+  <!-- BOTTOM NAV -->
+  <nav class="m-bottom-nav">
+    <button class="m-nav-btn" id="m-nav-write" onclick="mGoTo('write')">
+      <span class="m-nav-icon">✍︎</span>
+      <span class="m-nav-label">Escrever</span>
+    </button>
+    <button class="m-nav-btn m-nav-center" onclick="mNewEntry()">
+      <span class="m-nav-plus">+</span>
+    </button>
+    <button class="m-nav-btn" id="m-nav-list" onclick="mGoTo('list')">
+      <span class="m-nav-icon">☰</span>
+      <span class="m-nav-label">Registos</span>
+    </button>
+    <button class="m-nav-btn" id="m-nav-export" onclick="mGoTo('export')">
+      <span class="m-nav-icon">↑</span>
+      <span class="m-nav-label">Exportar</span>
+    </button>
+  </nav>
+
+</div>
+
+<!-- Modais partilhados (perfil, lembretes) — usados por ambas as UIs -->
+
 <div class="modal-overlay" id="modal-export">
   <div class="modal modal-export-wide">
     <div class="modal-title">Exportar para IA ✦</div>
@@ -252,6 +387,25 @@
 
   </div>
 </div>
+
+<!-- MOBILE: Overlay do drawer -->
+<div id="mobile-overlay" class="mobile-overlay" onclick="closeMobileDrawer()"></div>
+
+<!-- MOBILE: Bottom navigation -->
+<nav class="mobile-bottom-nav" id="mobile-bottom-nav">
+  <button class="mbn-btn" id="mbn-list" onclick="openMobileDrawer()">
+    <span class="mbn-icon">☰</span>
+    <span class="mbn-label">Registos</span>
+  </button>
+  <button class="mbn-btn mbn-center" onclick="newEntry()">
+    <span class="mbn-icon mbn-plus">+</span>
+    <span class="mbn-label">Novo</span>
+  </button>
+  <button class="mbn-btn" onclick="openExport()">
+    <span class="mbn-icon">↑</span>
+    <span class="mbn-label">Exportar</span>
+  </button>
+</nav>
 
 <div id="toast"></div>
 <script src="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.iife.js"></script>

@@ -9,7 +9,8 @@ let profile     = JSON.parse(localStorage.getItem('ldf_profile')  || '{}');
 let currentId   = null;
 let activeFilter = 'all';
 let exportMode  = 'rich';
-let selectedEntryIds = new Set(); // IDs seleccionados no modal de export
+let selectedEntryIds = new Set();
+const isMobile = () => window.innerWidth <= 768;
 let passosView    = 'lista'; // 'lista' | 'matriz'
 // Na primeira abertura a sidebar fica aberta; depois respeita o estado guardado
 let sidebarCollapsed = localStorage.getItem('ldf_sidebar') !== null ? localStorage.getItem('ldf_sidebar') === '1' : false;
@@ -289,7 +290,6 @@ function toggleFocus() {
 function init() {
   const savedTheme = localStorage.getItem('ldf_theme') || 'dark';
   document.documentElement.setAttribute('data-theme', savedTheme);
-  // ícone de tema é CSS puro — não precisa de textContent
 
   loadProfile();
 
@@ -297,22 +297,25 @@ function init() {
     showOnboarding();
   }
 
-  renderSidebar();
-  updateStats();
-  if (entries.length > 0) loadEntry(entries[0].id);
-  updateWritingIndicator('', 'Em pausa');
-
   // Lembretes
   updateReminderTopbarBtn();
   if (remindersConfig.active) startReminderSystem();
 
-  // Duplo clique na área de conteúdo → toggle foco
-  document.getElementById('main').addEventListener('dblclick', e => {
-    const tag = e.target?.tagName;
-    // Só activar se clicar fora de botões/inputs
-    if (tag === 'BUTTON' || tag === 'INPUT') return;
-    toggleFocus();
-  });
+  if (isMobile()) {
+    // Inicializar UI mobile separada
+    mInit();
+  } else {
+    // Desktop
+    renderSidebar();
+    updateStats();
+    if (entries.length > 0) loadEntry(entries[0].id);
+    updateWritingIndicator('', 'Em pausa');
+    document.getElementById('main').addEventListener('dblclick', e => {
+      const tag = e.target?.tagName;
+      if (tag === 'BUTTON' || tag === 'INPUT') return;
+      toggleFocus();
+    });
+  }
 }
 
 /* ─── NOVA ENTRADA ──────────────────────────── */
@@ -342,6 +345,7 @@ function loadEntry(id) {
   currentId = id;
   sessionPauses = [];
   sessionKeystrokes = 0;
+  if (isMobile()) closeMobileDrawer();
 
   document.getElementById('empty-state').style.display = 'none';
   document.getElementById('entry-view').style.display = 'flex';
@@ -945,6 +949,7 @@ function saveProfile() {
   profile.projeto = document.getElementById('pm-projeto')?.value || '';
   localStorage.setItem('ldf_profile', JSON.stringify(profile));
   loadProfile();
+  if (isMobile()) mUpdateHeader();
   closeModal('modal-profile');
   toast('Perfil guardado', 'success');
 }
@@ -1569,5 +1574,230 @@ function saveReminders() {
   }
 }
 
+/* ─── MOBILE DRAWER (legacy stubs) ─────────── */
+function openMobileDrawer()  { }
+function closeMobileDrawer() { }
+
+/* ═══════ MOBILE UI ══════════════════════════ */
+let mCurrentId = null, mActiveFilter = 'all', mMetaOpen = false;
+let mSelectedIds = new Set(), mSearchQuery = '';
+const mTypeLabels = { dump:'Tira tudo fora', reflect:'Reflexão', vitoria:'Vitória', ideia:'Ideia', passos:'Passos' };
+
+function mInit() {
+  if (!isMobile()) return;
+  document.getElementById('m-app').style.display = 'flex';
+  mUpdateHeader();
+  if (entries.length > 0) mLoadEntry(entries[0].id);
+  mGoTo('write');
+  mRenderList();
+  mSelectedIds = new Set(entries.map(e => e.id));
+}
+
+function mGoTo(screen) {
+  document.querySelectorAll('.m-screen').forEach(s => s.classList.remove('m-screen-active'));
+  document.getElementById('m-' + screen).classList.add('m-screen-active');
+  document.querySelectorAll('.m-nav-btn').forEach(b => b.classList.remove('m-nav-active'));
+  const btn = document.getElementById('m-nav-' + screen);
+  if (btn) btn.classList.add('m-nav-active');
+  if (screen === 'list')   mRenderList();
+  if (screen === 'export') mRenderExport();
+}
+
+function mNewEntry() {
+  const e = {
+    id: uuid(), createdAt: Date.now(), updatedAt: Date.now(),
+    title: '', type: 'dump', estado: '',
+    dump: '', context: '', r1:'',r2:'',r3:'',r4:'',
+    vitorias:[], aprendizados:[], diferente:'',
+    i1:'',i2:'',i3:'',i4:'',i5:'',
+    passos:[], pWhy:'', pBlock:'',
+    writingLog:[], pauseLog:[],
+  };
+  entries.unshift(e);
+  save();
+  mLoadEntry(e.id);
+  mGoTo('write');
+  setTimeout(() => document.getElementById('m-title')?.focus(), 150);
+  if (entries.length === 1) tourTipos();
+}
+
+function mLoadEntry(id) {
+  const e = entries.find(x => x.id === id);
+  if (!e) return;
+  mCurrentId = id; currentId = id;
+  document.getElementById('m-empty').style.display = 'none';
+  document.getElementById('m-editor').style.display = 'flex';
+  document.getElementById('m-delete-btn').style.display = '';
+  const titleEl = document.getElementById('m-title');
+  titleEl.value = e.title || '';
+  mAutoResize(titleEl);
+  document.getElementById('m-entry-date').textContent = formatDateTime(e.createdAt);
+  document.querySelectorAll('.m-type-chip').forEach(c => {
+    c.className = 'm-type-chip';
+    if (c.dataset.type === e.type) c.classList.add('active-' + e.type);
+  });
+  mRenderContent(e);
+  document.querySelectorAll('.m-estado-btn').forEach(b => {
+    b.classList.toggle('selected', b.dataset.val === e.estado);
+  });
+  mUpdateHeader();
+}
+
+function mRenderContent(e) {
+  const c = document.getElementById('m-content');
+  c.innerHTML = SECTIONS[e.type]?.() || '';
+  if (e.type === 'dump') { mSetVal('s-dump', e.dump); mSetVal('s-context', e.context); }
+  else if (e.type === 'reflect') { mSetVal('s-r1',e.r1);mSetVal('s-r2',e.r2);mSetVal('s-r3',e.r3);mSetVal('s-r4',e.r4); }
+  else if (e.type === 'vitoria') { renderMomentos('vitorias-list',e.vitorias||[],'vitoria'); renderMomentos('aprendizados-list',e.aprendizados||[],'aprendizado'); mSetVal('s-diferente',e.diferente); }
+  else if (e.type === 'ideia') { mSetVal('s-i1',e.i1);mSetVal('s-i2',e.i2);mSetVal('s-i3',e.i3);mSetVal('s-i4',e.i4);mSetVal('s-i5',e.i5); }
+  else if (e.type === 'passos') { mSetVal('s-p-why',e.pWhy);mSetVal('s-p-block',e.pBlock); applyPassosView(); }
+  c.querySelectorAll('textarea').forEach(t => {
+    mAutoResize(t);
+    t.addEventListener('input', () => { mAutoResize(t); mSave(); trackKeystroke(); });
+  });
+}
+
+function mSetVal(id, v) { const el=document.getElementById(id); if(el){el.value=v||'';mAutoResize(el);} }
+function mAutoResize(el) { if(!el)return; el.style.height='auto'; el.style.height=el.scrollHeight+'px'; }
+
+function mSaveTitle() {
+  if (!mCurrentId) return;
+  const e = entries.find(x => x.id === mCurrentId);
+  if (!e) return;
+  e.title = document.getElementById('m-title').value||'';
+  e.updatedAt = Date.now(); save();
+}
+
+function mSave() {
+  if (!mCurrentId) return;
+  const e = entries.find(x => x.id === mCurrentId);
+  if (!e) return;
+  e.updatedAt = Date.now();
+  if (e.type==='dump')    { e.dump=val('s-dump'); e.context=val('s-context'); }
+  if (e.type==='reflect') { e.r1=val('s-r1');e.r2=val('s-r2');e.r3=val('s-r3');e.r4=val('s-r4'); }
+  if (e.type==='vitoria') { e.diferente=val('s-diferente'); }
+  if (e.type==='ideia')   { e.i1=val('s-i1');e.i2=val('s-i2');e.i3=val('s-i3');e.i4=val('s-i4');e.i5=val('s-i5'); }
+  if (e.type==='passos')  { e.pWhy=val('s-p-why');e.pBlock=val('s-p-block'); }
+  save();
+}
+
+function mSetType(chip) {
+  if (!mCurrentId) return;
+  const e = entries.find(x => x.id === mCurrentId);
+  if (!e) return;
+  e.type = chip.dataset.type;
+  document.querySelectorAll('.m-type-chip').forEach(c => { c.className='m-type-chip'; if(c.dataset.type===e.type)c.classList.add('active-'+e.type); });
+  mRenderContent(e); save();
+}
+
+function mSetEstado(btn) {
+  if (!mCurrentId) return;
+  const e = entries.find(x => x.id === mCurrentId);
+  if (!e) return;
+  e.estado = e.estado === btn.dataset.val ? '' : btn.dataset.val;
+  document.querySelectorAll('.m-estado-btn').forEach(b => b.classList.toggle('selected', b.dataset.val === e.estado));
+  save();
+}
+
+function mToggleMeta() {
+  mMetaOpen = !mMetaOpen;
+  document.getElementById('m-meta-body').classList.toggle('open', mMetaOpen);
+  document.getElementById('m-meta-toggle-label').textContent = mMetaOpen ? 'Estado de energia ▴' : 'Estado de energia ▾';
+}
+
+function mDeleteEntry() {
+  if (!mCurrentId) return;
+  if (!confirm('Eliminar este registo?')) return;
+  entries = entries.filter(e => e.id !== mCurrentId);
+  mCurrentId = null; currentId = null; save();
+  if (entries.length > 0) { mLoadEntry(entries[0].id); }
+  else { document.getElementById('m-empty').style.display=''; document.getElementById('m-editor').style.display='none'; document.getElementById('m-delete-btn').style.display='none'; }
+  toast('Registo eliminado');
+}
+
+function mUpdateHeader() {
+  const el = document.getElementById('m-avatar-display');
+  if (!el) return;
+  if (profile.avatar) el.innerHTML = `<img src="${profile.avatar}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">`;
+  else if (profile.nome) el.textContent = profile.nome.split(' ').map(w=>w[0]).join('').substring(0,2).toUpperCase();
+  else el.textContent = '✦';
+}
+
+function mOpenSettings() { openModal('modal-profile'); }
+
+function mRenderList() {
+  const list = document.getElementById('m-entry-list');
+  const stats = document.getElementById('m-stats-row');
+  let filtered = entries;
+  if (mActiveFilter !== 'all') filtered = filtered.filter(e => e.type === mActiveFilter);
+  if (mSearchQuery) { const q=mSearchQuery.toLowerCase(); filtered=filtered.filter(e=>(e.title||'').toLowerCase().includes(q)||(e.dump||'').toLowerCase().includes(q)); }
+  if (stats) stats.textContent = `${entries.length} registos · ${new Set(entries.map(e=>new Date(e.createdAt).toDateString())).size} dias`;
+  if (!filtered.length) { list.innerHTML='<div class="m-list-empty">Nenhum registo encontrado.</div>'; return; }
+  list.innerHTML = filtered.map(e => `
+    <div class="m-entry-card ${e.id===mCurrentId?'m-active':''}" onclick="mSelectEntry('${e.id}')">
+      <div class="m-card-top"><div class="m-card-title">${e.title||'Sem título'}</div><div class="m-card-time">${formatTime(e.createdAt)}</div></div>
+      <div class="m-card-preview">${getPreview(e)||'—'}</div>
+      <div class="m-card-footer"><span class="m-card-tag m-tag-${e.type}">${mTypeLabels[e.type]}</span><span class="m-card-date">${formatDate(e.createdAt)}</span></div>
+    </div>`).join('');
+}
+
+function mSelectEntry(id) { mLoadEntry(id); mGoTo('write'); }
+function mFilterEntries(q) { mSearchQuery = q; mRenderList(); }
+function mSetFilter(btn, filter) {
+  mActiveFilter = filter;
+  document.querySelectorAll('.m-filter-chip').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active'); mRenderList();
+}
+
+function mRenderExport() {
+  mSelectedIds = new Set(entries.map(e => e.id));
+  const list = document.getElementById('m-export-list');
+  const count = document.getElementById('m-export-count');
+  if (count) count.textContent = `${mSelectedIds.size} de ${entries.length} registos`;
+  if (!list) return;
+  list.innerHTML = entries.map(e => `
+    <div class="m-export-item selected" id="mexp-${e.id}" onclick="mToggleExportItem('${e.id}')">
+      <div class="m-export-check">✓</div>
+      <div class="m-export-info">
+        <div class="m-export-title">${e.title||'Sem título'}</div>
+        <div class="m-export-meta">${mTypeLabels[e.type]} · ${formatDate(e.createdAt)}</div>
+      </div>
+    </div>`).join('');
+}
+
+function mToggleExportItem(id) {
+  const el = document.getElementById('mexp-' + id);
+  if (mSelectedIds.has(id)) { mSelectedIds.delete(id); el.classList.remove('selected'); }
+  else { mSelectedIds.add(id); el.classList.add('selected'); }
+  const count = document.getElementById('m-export-count');
+  if (count) count.textContent = `${mSelectedIds.size} de ${entries.length} registos`;
+  const btn = document.getElementById('m-sel-all-btn');
+  if (btn) btn.textContent = mSelectedIds.size === entries.length ? 'Desseleccionar todos' : 'Seleccionar todos';
+}
+
+function mToggleSelAll() {
+  const allSel = mSelectedIds.size === entries.length;
+  if (allSel) { mSelectedIds.clear(); document.querySelectorAll('.m-export-item').forEach(el=>el.classList.remove('selected')); }
+  else { entries.forEach(e=>mSelectedIds.add(e.id)); document.querySelectorAll('.m-export-item').forEach(el=>el.classList.add('selected')); }
+  const count = document.getElementById('m-export-count');
+  if (count) count.textContent = `${mSelectedIds.size} de ${entries.length} registos`;
+  const btn = document.getElementById('m-sel-all-btn');
+  if (btn) btn.textContent = !allSel ? 'Desseleccionar todos' : 'Seleccionar todos';
+}
+
+function mCopyExport() {
+  const toExport = entries.filter(e => mSelectedIds.has(e.id));
+  if (!toExport.length) { toast('Nenhum registo seleccionado', 'warn'); return; }
+  const doc = generateRichDocument(toExport);
+  const doCopy = () => {
+    const ta = document.createElement('textarea'); ta.value=doc; ta.style.cssText='position:fixed;opacity:0';
+    document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+    toast(`${toExport.length} registos copiados ✦`, 'success');
+  };
+  if (navigator.clipboard) navigator.clipboard.writeText(doc).then(()=>toast(`${toExport.length} registos copiados ✦`,'success')).catch(doCopy);
+  else doCopy();
+}
+
 /* ─── ARRANQUE ──────────────────────────────── */
+
 init();
